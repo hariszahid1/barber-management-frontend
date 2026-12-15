@@ -46,6 +46,26 @@ export function Input({ icon, className = '', ...rest }) {
   );
 }
 
+export function PasswordInput({ icon = 'lock', className = '', ...rest }) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <span className="input-wrap has-action">
+      {icon && <Icon name={icon} />}
+      <input className={`input ${icon ? '' : 'no-icon'} ${className}`} {...rest} type={visible ? 'text' : 'password'} />
+      <button
+        type="button"
+        className="input-action"
+        onClick={() => setVisible((v) => !v)}
+        aria-label={visible ? 'Hide password' : 'Show password'}
+        aria-pressed={visible}
+        title={visible ? 'Hide password' : 'Show password'}
+      >
+        <Icon name={visible ? 'eyeOff' : 'eye'} />
+      </button>
+    </span>
+  );
+}
+
 export function Select({ options = [], className = '', ...rest }) {
   return (
     <select className={`select ${className}`} {...rest}>

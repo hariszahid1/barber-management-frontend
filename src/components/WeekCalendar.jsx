@@ -61,21 +61,26 @@ export default function WeekCalendar({ weekStart, appointments = [], workingHour
                   {b.reason}
                 </div>
               ))}
-              {dayAppts.map((a) => (
+              {dayAppts.map((a) => {
+                const evHeight = Math.max(26, top(a.endTime) - top(a.startTime) - 2);
+                // Two stacked lines need ~44px; shorter slots get a single compact row.
+                const compact = evHeight < 44;
+                return (
                 <button
                   key={a._id}
                   type="button"
-                  className={`week-event ${a.status}`}
-                  style={{ top: top(a.startTime) + 1, height: Math.max(26, top(a.endTime) - top(a.startTime) - 2) }}
+                  className={`week-event ${a.status} ${compact ? 'compact' : ''}`}
+                  style={{ top: top(a.startTime) + 1, height: evHeight }}
                   onClick={() => onSelect?.(a)}
-                  title={`${a.customer?.name} · ${a.service?.name}`}
+                  title={`${a.customer?.name} · ${fmtTime(a.startTime)} · ${a.service?.name}`}
                 >
                   <strong>{a.customer?.name}</strong>
                   <span className="tnum">
                     {fmtTime(a.startTime)} · {a.service?.name}
                   </span>
                 </button>
-              ))}
+                );
+              })}
               {d === today && nowMin >= startMin && nowMin <= endMin && (
                 <div className="week-now" style={{ top: (nowMin - startMin) * PX }} />
               )}

@@ -555,6 +555,48 @@ svg {
   padding-left: 40px;
 }
 
+.input-wrap > .input.no-icon {
+  padding-left: 14px;
+}
+
+.input-wrap.has-action > .input {
+  padding-right: 46px;
+}
+
+.input-wrap > .input-action {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+.input-wrap > .input-action:hover {
+  background: var(--paper-2);
+  color: var(--ink);
+}
+
+.input-wrap > .input-action:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+.input-wrap > .input-action svg {
+  width: 18px;
+  height: 18px;
+}
+
 .form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2414,12 +2456,35 @@ svg {
   z-index: 3;
 }
 
-.week-event strong {
+.week-event strong,
+.week-event span {
   display: block;
-  font-size: 12.5px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.week-event strong {
+  font-size: 12.5px;
+}
+
+.week-event.compact {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.week-event.compact strong {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.week-event.compact span {
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--muted);
 }
 
 .week-event.pending {

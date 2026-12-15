@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { homeFor, useAuth } from '../context/AuthContext';
-import { Alert, Button, Field, Input } from '../components/ui';
+import { Alert, Button, Field, Input, PasswordInput } from '../components/ui';
 import { Brand } from '../layouts/PublicLayout';
 import AuthArt from './AuthArt';
 
@@ -76,9 +76,8 @@ export default function Login() {
             />
           </Field>
           <Field label="Password">
-            <Input
+            <PasswordInput
               icon="lock"
-              type="password"
               autoComplete="current-password"
               value={form.password}
               onChange={(e) => setForm({ ...form, password: e.target.value })}
