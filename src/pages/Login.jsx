@@ -1,67 +1,96 @@
 import { useState } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { homeFor, useAuth } from '../context/AuthContext';
+import { Alert, Button, Field, Input } from '../components/ui';
+import { Brand } from '../layouts/PublicLayout';
+import AuthArt from './AuthArt';
 
-const roleHome = {
-  customer: '/barbers',
-  barber: '/barber',
-  admin: '/admin',
-};
+const DEMO = [
+  { label: 'Customer', email: 'customer@barber.com' },
+  { label: 'Barber', email: 'hassan@barber.com' },
+  { label: 'Admin', email: 'admin@barber.com' },
+];
 
 export default function Login() {
-  const { login } = useAuth();
+  const { login, user, loading, sessionMessage, clearSessionMessage } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [form, setForm] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
-  const onChange = (e) => setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+  if (!loading && user) return <Navigate to={location.state?.from || homeFor(user)} replace />;
 
   const onSubmit = async (e) => {
     e.preventDefault();
     setError('');
-    setLoading(true);
+    clearSessionMessage();
+    if (!form.email || !form.password) {
+      setError('Enter your email and password.');
+      return;
+    }
+    setSubmitting(true);
     try {
-      const user = await login(form.email, form.password);
-      navigate(location.state?.from || roleHome[user.role] || '/');
+      const u = await login(form.email.trim(), form.password);
+      const from = location.state?.from;
+      navigate(from && (u.role === 'customer' || !from.startsWith('/barbers/')) ? from : homeFor(u), { replace: true });
     } catch (err) {
       setError(err.message);
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
   };
 
   return (
-    <div className="auth-wrap">
-      <h1 className="page-title">Welcome back</h1>
-      <p className="page-sub">Log in to book or manage appointments.</p>
-      {error && <div className="alert">{error}</div>}
-      <form className="form card" onSubmit={onSubmit}>
-        <label>
-          Email
-          <input name="email" type="email" value={form.email} onChange={onChange} required />
-        </label>
-        <label>
-          Password
-          <input
-            name="password"
-            type="password"
-            value={form.password}
-            onChange={onChange}
-            required
-          />
-        </label>
-        <button className="btn btn-primary" type="submit" disabled={loading}>
-          {loading ? 'Signing in…' : 'Log in'}
-        </button>
-      </form>
-      <p className="muted small" style={{ marginTop: '1rem' }}>
-        Demo: customer@barber.com / password123
-      </p>
-      <p className="muted small">
-        No account? <Link to="/register">Sign up</Link>
-      </p>
+    <div className="auth">
+      <AuthArt
+        title="Good cuts start with a <em>good booking.</em>"
+        caption="Sign in to manage your chair, your clients, or your next fresh fade."
+      />
+      <div className="auth-panel">
+        <form className="auth-form stack page-enter" onSubmit={onSubmit} noValidate>
+          <Link to="/" className="hide-lg" style={{ marginBottom: 12 }} aria-label="ClipBook home">
+            <Brand size={36} />
+          </Link>
+          <div>
+            <div className="eyebrow">Welcome back</div>
+            <h1 style={{ marginTop: 8 }}>Sign in</h1>
+            <p className="muted" style={{ marginTop: 8 }}>
+              New here?{' '}
+              <Link to="/register" className="link">
+                Create an account
+              </Link>
+            </p>
+          </div>
+
+          {(error || sessionMessage) && <Alert tone="error">{error || sessionMessage}</Alert>}
+
+          <Field label="Email">
+            <Input
+              icon="mail"
+              type="email"
+              autoComplete="email"
+              value={form.email}
+              onChange={(e) => setForm({ ...form, email: e.target.value })}
+              placeholder="you@example.com"
+            />
+          </Field>
+          <Field label="Password">
+            <Input
+              icon="lock"
+              type="password"
+              autoComplete="current-password"
+              value={form.password}
+              onChange={(e) => setForm({ ...form, password: e.target.value })}
+              placeholder="Your password"
+            />
+          </Field>
+          <Button type="submit" size="lg" block loading={submitting}>
+            Sign in
+          </Button>
+
+        </form>
+      </div>
     </div>
   );
 }

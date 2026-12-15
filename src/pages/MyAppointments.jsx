@@ -1,137 +1,132 @@
-import { useEffect, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import api from '../api/client';
+import useApi from '../hooks/useApi';
+import { useSettings } from '../context/SettingsContext';
+import AppointmentTicket from '../components/AppointmentTicket';
+import { ReasonModal, RescheduleModal } from '../components/AppointmentModals';
+import { Alert, Button, EmptyState, PageHeader, Skeleton, Tabs } from '../components/ui';
+import { dateTime, isPast } from '../lib/format';
 
 export default function MyAppointments() {
-  const [appointments, setAppointments] = useState([]);
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [rescheduleId, setRescheduleId] = useState(null);
-  const [rescheduleForm, setRescheduleForm] = useState({ date: '', startTime: '' });
+  const { settings } = useSettings();
+  const { data, setData, loading, error, reload } = useApi(() => api.get('/appointments/mine').then((r) => r.data.appointments), []);
+  const [tab, setTab] = useState('upcoming');
+  const [moving, setMoving] = useState(null);
+  const [cancelling, setCancelling] = useState(null);
 
-  const load = async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const { data } = await api.get('/appointments/mine');
-      setAppointments(data.appointments);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const groups = useMemo(() => {
+    const list = data || [];
+    const active = (a) => ['pending', 'confirmed'].includes(a.status);
+    const upcoming = list.filter((a) => active(a) && !isPast(a));
+    const past = list.filter((a) => a.status === 'completed' || (active(a) && isPast(a))).reverse();
+    const cancelled = list.filter((a) => ['cancelled', 'rejected'].includes(a.status)).reverse();
+    return { upcoming, past, cancelled };
+  }, [data]);
 
-  useEffect(() => {
-    load();
-  }, []);
+  const replace = (updated) => setData((list) => list.map((a) => (a._id === updated._id ? { ...a, ...updated } : a)));
 
-  const cancel = async (id) => {
-    try {
-      await api.patch(`/appointments/${id}/status`, { status: 'cancelled' });
-      await load();
-    } catch (err) {
-      setError(err.message);
-    }
-  };
+  const withinCutoff = (a) => (dateTime(a.date, a.startTime) - Date.now()) / 3600000 < settings.cancellationCutoffHours;
 
-  const submitReschedule = async (e) => {
-    e.preventDefault();
-    try {
-      await api.patch(`/appointments/${rescheduleId}/reschedule`, rescheduleForm);
-      setRescheduleId(null);
-      await load();
-    } catch (err) {
-      setError(err.message);
-    }
-  };
-
-  if (loading) return <div className="page-center">Loading appointments…</div>;
+  const list = groups[tab];
+  const next = groups.upcoming[0];
 
   return (
-    <section>
-      <h1 className="page-title">My appointments</h1>
-      <p className="page-sub">Upcoming and past bookings.</p>
-      {error && <div className="alert">{error}</div>}
+    <div className="container" style={{ paddingTop: 40 }}>
+      <PageHeader
+        eyebrow="Your bookings"
+        title="My appointments"
+        subtitle={`Change or cancel for free up to ${settings.cancellationCutoffHours} hour${settings.cancellationCutoffHours === 1 ? '' : 's'} before your appointment.`}
+        actions={
+          <Link to="/barbers" className="btn">
+            Book a new appointment
+          </Link>
+        }
+      />
 
-      {appointments.length === 0 ? (
-        <div className="card">No appointments yet.</div>
-      ) : (
-        <div className="list-stack">
-          {appointments.map((a) => (
-            <article key={a._id} className="card">
-              <div className="row-between">
-                <div>
-                  <h3>{a.service?.name}</h3>
-                  <p className="muted small">
-                    with {a.barber?.name} · {a.date} · {a.startTime}–{a.endTime}
-                  </p>
-                  {a.notes && <p className="small">{a.notes}</p>}
-                </div>
-                <span className={`badge badge-${a.status}`}>{a.status}</span>
-              </div>
+      <div style={{ marginBottom: 22 }}>
+        <Tabs
+          value={tab}
+          onChange={setTab}
+          items={[
+            { value: 'upcoming', label: 'Upcoming', count: groups.upcoming.length },
+            { value: 'past', label: 'Past', count: groups.past.length },
+            { value: 'cancelled', label: 'Cancelled', count: groups.cancelled.length },
+          ]}
+        />
+      </div>
 
-              {['pending', 'confirmed'].includes(a.status) && (
-                <div className="btn-row" style={{ marginTop: '0.9rem' }}>
-                  <button
-                    type="button"
-                    className="btn btn-ghost"
-                    onClick={() => {
-                      setRescheduleId(a._id);
-                      setRescheduleForm({ date: a.date, startTime: a.startTime });
-                    }}
-                  >
-                    Reschedule
-                  </button>
-                  <button type="button" className="btn btn-danger" onClick={() => cancel(a._id)}>
-                    Cancel
-                  </button>
-                </div>
-              )}
-
-              {rescheduleId === a._id && (
-                <form className="form" style={{ marginTop: '1rem' }} onSubmit={submitReschedule}>
-                  <div className="grid grid-2">
-                    <label>
-                      New date
-                      <input
-                        type="date"
-                        value={rescheduleForm.date}
-                        onChange={(e) =>
-                          setRescheduleForm((p) => ({ ...p, date: e.target.value }))
-                        }
-                        required
-                      />
-                    </label>
-                    <label>
-                      New time (HH:mm)
-                      <input
-                        placeholder="10:00"
-                        value={rescheduleForm.startTime}
-                        onChange={(e) =>
-                          setRescheduleForm((p) => ({ ...p, startTime: e.target.value }))
-                        }
-                        required
-                      />
-                    </label>
-                  </div>
-                  <div className="btn-row">
-                    <button className="btn btn-primary" type="submit">
-                      Save
-                    </button>
-                    <button
-                      className="btn btn-ghost"
-                      type="button"
-                      onClick={() => setRescheduleId(null)}
-                    >
-                      Close
-                    </button>
-                  </div>
-                </form>
-              )}
-            </article>
+      {error ? (
+        <Alert tone="error" onRetry={reload}>
+          {error}
+        </Alert>
+      ) : loading ? (
+        <div className="stack">
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} h={140} r={18} />
           ))}
         </div>
+      ) : !list.length ? (
+        <div className="card">
+          <EmptyState
+            icon={tab === 'cancelled' ? 'xCircle' : 'calendar'}
+            title={tab === 'upcoming' ? 'Nothing booked yet' : tab === 'past' ? 'No past visits' : 'No cancellations'}
+            action={
+              tab === 'upcoming' && (
+                <Link to="/barbers" className="btn">
+                  Find a barber
+                </Link>
+              )
+            }
+          >
+            {tab === 'upcoming'
+              ? 'When you book a chair it will show up here with everything you need.'
+              : tab === 'past'
+                ? 'Your completed appointments will be listed here.'
+                : 'Cancelled and declined bookings will appear here.'}
+          </EmptyState>
+        </div>
+      ) : (
+        <div className="stack stagger">
+          {list.map((a) => {
+            const locked = tab === 'upcoming' && withinCutoff(a);
+            const lockMsg = `Changes close ${settings.cancellationCutoffHours} h before the appointment. Contact the shop directly.`;
+            return (
+              <AppointmentTicket
+                key={a._id}
+                appointment={a}
+                featured={tab === 'upcoming' && a._id === next?._id}
+                muted={tab !== 'upcoming'}
+                actions={
+                  tab === 'upcoming' ? (
+                    <>
+                      <span data-tip={locked ? lockMsg : undefined}>
+                        <Button size="sm" variant={a._id === next?._id ? 'accent' : 'secondary'} icon="calendar" disabled={locked} onClick={() => setMoving(a)}>
+                          Reschedule
+                        </Button>
+                      </span>
+                      <span data-tip={locked ? lockMsg : undefined}>
+                        <Button size="sm" variant="danger-ghost" icon="x" disabled={locked} onClick={() => setCancelling(a)}>
+                          Cancel
+                        </Button>
+                      </span>
+                    </>
+                  ) : (
+                    a.barber?._id && (
+                      <Link to={`/barbers/${a.barber._id}`} className="btn btn-secondary btn-sm">
+                        Book again
+                      </Link>
+                    )
+                  )
+                }
+              />
+            );
+          })}
+        </div>
       )}
-    </section>
+
+      <RescheduleModal appointment={moving} onClose={() => setMoving(null)} onDone={replace} />
+      <ReasonModal appointment={cancelling} onClose={() => setCancelling(null)} onDone={replace} />
+    </div>
   );
 }
