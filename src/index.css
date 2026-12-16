@@ -247,7 +247,7 @@ svg {
 }
 
 .page-enter {
-  animation: fade-up 0.35s var(--ease) both;
+  animation: fade-up 0.35s var(--ease) backwards;
 }
 
 .stagger > * {

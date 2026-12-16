@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import api from '../api/client';
 import useApi from '../hooks/useApi';
@@ -18,13 +18,18 @@ export default function Barbers() {
     [params.get('q'), city]
   );
 
+  // Latest params for the debounce timer: a city/sort picked within 300 ms must not be overwritten
+  const paramsRef = useRef(params);
+  paramsRef.current = params;
+
   // Debounce search text into the URL
   useEffect(() => {
     const t = setTimeout(() => {
-      const next = new URLSearchParams(params);
+      const current = paramsRef.current;
+      const next = new URLSearchParams(current);
       if (q.trim()) next.set('q', q.trim());
       else next.delete('q');
-      if (next.toString() !== params.toString()) setParams(next, { replace: true });
+      if (next.toString() !== current.toString()) setParams(next, { replace: true });
     }, 300);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
