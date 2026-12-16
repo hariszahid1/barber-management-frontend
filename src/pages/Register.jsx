@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { homeFor, useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
@@ -17,7 +17,12 @@ export default function Register() {
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  if (!loading && user) return <Navigate to={homeFor(user)} replace />;
+  // register() sets the user before onSubmit's navigate runs, so this guard fires first:
+  // send a just-registered account to its first-run page, not homeFor's /appointments.
+  const justRegistered = useRef(false);
+
+  if (!loading && user)
+    return <Navigate to={justRegistered.current ? (user.role === 'barber' ? '/barber' : '/barbers') : homeFor(user)} replace />;
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const closed = role === 'barber' ? !settings.allowBarberRegistration : !settings.allowCustomerRegistration;
@@ -38,6 +43,7 @@ export default function Register() {
     if (!validate()) return;
     setSubmitting(true);
     try {
+      justRegistered.current = true;
       await register({ ...form, role });
       navigate(role === 'barber' ? '/barber' : '/barbers', { replace: true });
     } catch (err) {

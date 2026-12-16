@@ -81,11 +81,11 @@ export function RescheduleModal({ appointment, onClose, onDone }) {
       ) : (
         <SlotPicker
           barberId={barberId}
-          serviceId={appointment.service?._id}
+          serviceId={appointment?.service?._id}
           workingHours={barber.workingHours}
           value={pick}
           onChange={setPick}
-          excludeSlot={{ date: appointment.date, startTime: appointment.startTime }}
+          excludeSlot={{ date: appointment?.date, startTime: appointment?.startTime }}
         />
       )}
     </Modal>
