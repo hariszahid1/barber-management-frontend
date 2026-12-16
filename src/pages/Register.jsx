@@ -1,98 +1,147 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { homeFor, useAuth } from '../context/AuthContext';
+import { useSettings } from '../context/SettingsContext';
+import { Alert, Button, Field, Icon, Input, Textarea } from '../components/ui';
+import { Brand } from '../layouts/PublicLayout';
+import AuthArt from './AuthArt';
 
 export default function Register() {
-  const { register } = useAuth();
+  const { register, user, loading } = useAuth();
+  const { settings } = useSettings();
   const navigate = useNavigate();
-  const [form, setForm] = useState({
-    name: '',
-    email: '',
-    password: '',
-    phone: '',
-    role: 'customer',
-    shopName: '',
-    city: '',
-    bio: '',
-  });
+  const [params] = useSearchParams();
+  const [role, setRole] = useState(params.get('role') === 'barber' ? 'barber' : 'customer');
+  const [form, setForm] = useState({ name: '', email: '', phone: '', password: '', shopName: '', city: '', address: '', bio: '' });
+  const [errors, setErrors] = useState({});
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
-  const onChange = (e) => setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+  if (!loading && user) return <Navigate to={homeFor(user)} replace />;
+
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+  const closed = role === 'barber' ? !settings.allowBarberRegistration : !settings.allowCustomerRegistration;
+
+  const validate = () => {
+    const e = {};
+    if (!form.name.trim()) e.name = 'Your name is required';
+    if (!/^\S+@\S+\.\S+$/.test(form.email)) e.email = 'Enter a valid email';
+    if (form.password.length < 6) e.password = 'Use at least 6 characters';
+    if (role === 'barber' && !form.shopName.trim()) e.shopName = 'Shop name is required';
+    setErrors(e);
+    return !Object.keys(e).length;
+  };
 
   const onSubmit = async (e) => {
     e.preventDefault();
     setError('');
-    setLoading(true);
+    if (!validate()) return;
+    setSubmitting(true);
     try {
-      const user = await register(form);
-      navigate(user.role === 'barber' ? '/barber' : '/barbers');
+      await register({ ...form, role });
+      navigate(role === 'barber' ? '/barber' : '/barbers', { replace: true });
     } catch (err) {
       setError(err.message);
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
   };
 
   return (
-    <div className="auth-wrap">
-      <h1 className="page-title">Create account</h1>
-      <p className="page-sub">Join as a customer or register your barber shop.</p>
-      {error && <div className="alert">{error}</div>}
-      <form className="form card" onSubmit={onSubmit}>
-        <label>
-          Full name
-          <input name="name" value={form.name} onChange={onChange} required />
-        </label>
-        <label>
-          Email
-          <input name="email" type="email" value={form.email} onChange={onChange} required />
-        </label>
-        <label>
-          Phone
-          <input name="phone" value={form.phone} onChange={onChange} />
-        </label>
-        <label>
-          Password
-          <input
-            name="password"
-            type="password"
-            minLength={6}
-            value={form.password}
-            onChange={onChange}
-            required
-          />
-        </label>
-        <label>
-          I am a
-          <select name="role" value={form.role} onChange={onChange}>
-            <option value="customer">Customer</option>
-            <option value="barber">Barber</option>
-          </select>
-        </label>
-        {form.role === 'barber' && (
-          <>
-            <label>
-              Shop name
-              <input name="shopName" value={form.shopName} onChange={onChange} required />
-            </label>
-            <label>
-              City
-              <input name="city" value={form.city} onChange={onChange} />
-            </label>
-            <label>
-              Bio
-              <textarea name="bio" value={form.bio} onChange={onChange} />
-            </label>
-          </>
-        )}
-        <button className="btn btn-primary" type="submit" disabled={loading}>
-          {loading ? 'Creating…' : 'Sign up'}
-        </button>
-      </form>
-      <p className="muted small" style={{ marginTop: '1rem' }}>
-        Already registered? <Link to="/login">Log in</Link>
-      </p>
+    <div className="auth">
+      <AuthArt
+        title={role === 'barber' ? 'Fill your chair, <em>not your inbox.</em>' : 'Your chair, <em>reserved.</em>'}
+        caption={
+          role === 'barber'
+            ? 'Publish your hours once. ClipBook handles the bookings.'
+            : 'Find a barber, pick a time that suits you, and walk straight in.'
+        }
+        features={
+          role === 'barber'
+            ? ['Set your hours and slot length', 'Block days off in seconds', 'Accept requests or auto-confirm']
+            : ['Live availability, no phone calls', 'Reschedule or cancel online', 'Reminders in your inbox']
+        }
+      />
+      <div className="auth-panel">
+        <form className="auth-form stack page-enter" onSubmit={onSubmit} noValidate>
+          <Link to="/" className="hide-lg" style={{ marginBottom: 12 }} aria-label="ClipBook home">
+            <Brand size={36} />
+          </Link>
+          <div>
+            <div className="eyebrow">Get started</div>
+            <h1 style={{ marginTop: 8 }}>Create your account</h1>
+            <p className="muted" style={{ marginTop: 8 }}>
+              Already have one?{' '}
+              <Link to="/login" className="link">
+                Sign in
+              </Link>
+            </p>
+          </div>
+
+          <div className="role-pick" role="radiogroup" aria-label="Account type">
+            {[
+              { v: 'customer', icon: 'user', t: 'I want a haircut', d: 'Book appointments with barbers' },
+              { v: 'barber', icon: 'scissors', t: 'I am a barber', d: 'Take bookings for my shop' },
+            ].map((o) => (
+              <button
+                key={o.v}
+                type="button"
+                role="radio"
+                aria-checked={role === o.v}
+                className={`role-option ${role === o.v ? 'active' : ''}`}
+                onClick={() => setRole(o.v)}
+              >
+                <Icon name={o.icon} />
+                <strong>{o.t}</strong>
+                <span>{o.d}</span>
+              </button>
+            ))}
+          </div>
+
+          {closed && (
+            <Alert tone="warn">
+              {role === 'barber' ? 'Barber' : 'Customer'} sign-ups are paused right now. Please check back later.
+            </Alert>
+          )}
+          {error && <Alert tone="error">{error}</Alert>}
+
+          <div className="form-grid">
+            <Field label="Full name" error={errors.name}>
+              <Input value={form.name} onChange={set('name')} autoComplete="name" placeholder="Ali Raza" />
+            </Field>
+            <Field label="Phone" hint="Optional">
+              <Input value={form.phone} onChange={set('phone')} autoComplete="tel" placeholder="0300 1234567" />
+            </Field>
+            <Field label="Email" error={errors.email} className="span-2">
+              <Input type="email" value={form.email} onChange={set('email')} autoComplete="email" placeholder="you@example.com" />
+            </Field>
+            <Field label="Password" error={errors.password} hint="At least 6 characters" className="span-2">
+              <Input type="password" value={form.password} onChange={set('password')} autoComplete="new-password" />
+            </Field>
+
+            {role === 'barber' && (
+              <>
+                <Field label="Shop name" error={errors.shopName} className="span-2">
+                  <Input value={form.shopName} onChange={set('shopName')} placeholder="Fade Factory" />
+                </Field>
+                <Field label="City">
+                  <Input value={form.city} onChange={set('city')} placeholder="Lahore" />
+                </Field>
+                <Field label="Address">
+                  <Input value={form.address} onChange={set('address')} placeholder="12 Main Boulevard" />
+                </Field>
+                <Field label="Short bio" hint="What you are known for" className="span-2">
+                  <Textarea value={form.bio} onChange={set('bio')} rows={3} maxLength={400} />
+                </Field>
+              </>
+            )}
+          </div>
+
+          <Button type="submit" size="lg" block loading={submitting} disabled={closed}>
+            {role === 'barber' ? 'Create barber account' : 'Create account'}
+          </Button>
+        </form>
+      </div>
     </div>
   );
 }
